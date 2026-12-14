@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10251d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Corre Inteligente</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1511;--panel:#14241d;--line:#294237;--muted:#a9bcb1;--green:#22c55e;--yellow:#eab308;--red:#ef4444}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4faf6;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:620px;margin:auto;padding:18px 15px 40px}
+header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 18px}
+h1{font-size:24px;margin:0} .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:13px 0}
+h2{font-size:17px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+label{display:block;color:var(--muted);font-size:13px;margin-bottom:5px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #365246;background:#0c1913;color:white;font-size:16px}
+button{border:0;border-radius:11px;padding:13px 15px;font-weight:700;font-size:15px;cursor:pointer}
+.primary{background:#25a45a;color:white;width:100%;margin-top:12px}
+.secondary{background:#253a30;color:white;width:100%;margin-top:9px}
+.result{border-radius:15px;padding:18px;text-align:center;margin-top:12px}
+.result strong{display:block;font-size:28px;letter-spacing:.4px}
+.green{background:#123d28;border:1px solid #26794a}.yellow{background:#493b12;border:1px solid #92751c}.red{background:#481d20;border:1px solid #96383e}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.metric{background:#0d1b14;border:1px solid var(--line);padding:11px;border-radius:11px}
+.metric span{display:block;color:var(--muted);font-size:12px}.metric b{font-size:18px}
+.note{font-size:12px;color:var(--muted);line-height:1.45}
+#ocrStatus{font-size:13px;color:var(--muted);margin-top:8px}
+footer{font-size:12px;color:var(--muted);line-height:1.5;margin:18px 3px}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>🏍️ Corre Inteligente</h1><div class="sub">Seu copiloto de rentabilidade • versão web inicial</div></div><span>0.1</span></header>
+<section class="card">
+<h2>⚙️ Seus custos</h2>
+<div class="grid">
+<div><label for="fuel">Gasolina (R$/litro)</label><input id="fuel" type="number" step=".01" value="6.90"></div>
+<div><label for="consumption">Consumo (km/l)</label><input id="consumption" type="number" step=".1" value="20"></div>
+<div><label for="wear">Manutenção (R$/km)</label><input id="wear" type="number" step=".01" value=".15"></div>
+<div><label for="target">Meta mínima (R$/km)</label><input id="target" type="number" step=".05" value="1.20"></div>
+</div>
+<p class="note">Configuração inicial informada: moto 150 cc, 20 km/l e gasolina a R$ 6,90. Ajuste os valores quando necessário.</p>
+</section>
+<section class="card">
+<h2>📦 Analisar uma oferta</h2>
+<div class="grid">
+<div><label for="fare">Valor da oferta (R$)</label><input id="fare" type="number" step=".01" placeholder="Ex.: 9,00"></div>
+<div><label for="pickup">Km até o restaurante</label><input id="pickup" type="number" step=".1" placeholder="Ex.: 1,5"></div>
+<div><label for="delivery">Km restaurante → cliente</label><input id="delivery" type="number" step=".1" placeholder="Ex.: 3,5"></div>
+<div><label for="return">Km de reposicionamento/retorno</label><input id="return" type="number" step=".1" value="0"></div>
+<div><label for="minutes">Tempo estimado (minutos)</label><input id="minutes" type="number" step="1" placeholder="Ex.: 25"></div>
+<div><label for="wait">Espera prevista (minutos)</label><input id="wait" type="number" step="1" value="0"></div>
+</div>
+<button class="primary" onclick="analyze()">ANALISAR CORRIDA</button>
+<div id="result" class="result yellow" aria-live="polite"><strong>AGUARDANDO OFERTA</strong><span>Preencha os dados e toque em analisar.</span></div>
+<div class="metrics">
+<div class="metric"><span>Distância considerada</span><b id="kmOut">—</b></div>
+<div class="metric"><span>Custo estimado</span><b id="costOut">—</b></div>
+<div class="metric"><span>Sobra após custos</span><b id="netOut">—</b></div>
+<div class="metric"><span>Ganho líquido/hora</span><b id="hourOut">—</b></div>
+</div>
+<p class="note" id="reason">A recomendação considera distância total, combustível, manutenção e tempo informado. Não prevê demanda futura nem garante lucro.</p>
+</section>
+<section class="card">
+<h2>📷 Ler captura da oferta (experimental)</h2>
+<label for="image">Escolha uma captura de tela da galeria</label>
+<input id="image" type="file" accept="image/*">
+<button class="secondary" onclick="readImage()">TENTAR LER TEXTO DA IMAGEM</button>
+<div id="ocrStatus">A leitura usa OCR no navegador e pode falhar dependendo do layout. Confira sempre os números manualmente.</div>
+</section>
+<section class="card">
+<h2>📍 Sua região de trabalho</h2>
+<p style="margin:0 0 8px">Parangaba • Jóquei Clube • Fortaleza</p>
+<p class="note">A primeira versão não acompanha GPS em segundo plano nem identifica automaticamente a demanda da região. Use o campo de retorno para incluir quilômetros necessários para se reposicionar.</p>
+</section>
+<footer>Ferramenta pessoal de apoio à decisão. Não se conecta à 99Food, não aceita nem recusa pedidos e não substitui sua avaliação de trânsito, segurança, espera e destino. Use somente parado e nunca manuseie o celular pilotando.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const money=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function num(id){return Math.max(0,Number(el(id).value)||0)}
+function analyze(){
+ const fare=num('fare'), km=num('pickup')+num('delivery')+num('return'), mins=num('minutes')+num('wait');
+ const fuel=num('fuel'), cons=num('consumption'), wear=num('wear'), target=num('target');
+ if(!fare||!km||!cons||!mins){alert('Informe valor, quilômetros, consumo e tempo estimado.');return}
+ const cost=km*((fuel/cons)+wear), net=fare-cost, perKm=fare/km, netHour=net/(mins/60);
+ let cls='red',title='RECUSAR',why='A oferta não cobre bem seus custos ou remunera pouco o percurso.';
+ if(net>0 && perKm>=target && netHour>=15){cls='green';title='ACEITAR';why='A oferta supera sua meta por km e sua meta líquida por hora. Confira destino e segurança.'}
+ else if(net>0 && (perKm>=target*.8 || netHour>=10)){cls='yellow';title='ESPERAR / AVALIAR';why='Pode compensar dependendo do destino, espera, trânsito e chance de conseguir outra corrida.'}
+ el('result').className='result '+cls;
+ el('result').innerHTML='<strong>'+title+'</strong><span>'+money(perKm)+' por km bruto • '+money(netHour)+'/h líquido estimado</span>';
+ el('kmOut').textContent=km.toFixed(1).replace('.',',')+' km';
+ el('costOut').textContent=money(cost);
+ el('netOut').textContent=money(net);
+ el('hourOut').textContent=money(netHour);
+ el('reason').textContent=why+' Distância inclui aproximação, coleta, entrega e reposicionamento informado.';
+}
+async function readImage(){
+ const file=el('image').files[0]; if(!file){alert('Escolha uma captura primeiro.');return}
+ el('ocrStatus').textContent='Carregando leitor de texto...';
+ try{
+  if(!window.Tesseract){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}
+  el('ocrStatus').textContent='Lendo imagem... aguarde.';
+  const result=await Tesseract.recognize(file,'por');
+  const text=result.data.text;
+  const prices=[...text.matchAll(/R\$\s?(\d{1,3}(?:[.,]\d{2})?)/gi)].map(m=>m[1].replace(',','.'));
+  if(prices.length)el('fare').value=prices[0];
+  el('ocrStatus').textContent='Texto reconhecido (confira antes de usar): '+text.slice(0,450)+(text.length>450?'…':'');
+ }catch(e){el('ocrStatus').textContent='Não foi possível ler a imagem. Verifique sua internet ou digite os dados manualmente.'}
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
